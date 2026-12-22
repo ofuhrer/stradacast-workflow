@@ -1,0 +1,14 @@
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "stradacast-workflow"
+version = "0.1.0.dev0"
+description = "Orchestration and publication for StradaCast using ICON and KENDA"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # Core 2.0.0 is a source release. Pin the commit behind the release tag.
+    "stradacast @ git+https://github.com/ofuhrer/stradacast.git@314bc317934fce3f7cbf15f56af02bb0e8da4dc7",
+]
