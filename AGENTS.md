@@ -8,3 +8,11 @@ Read sibling instructions before making coordinated changes. Keep the core indep
 Keep scientific preprocessing, physics, state semantics and product definitions in the core.
 Use synthetic examples for tests. Keep deployment secrets, site-specific adapters, hostnames
 and runtime data outside this public repository. Never schedule a live job from a test.
+
+## Compatibility during early development
+
+Until the maintainer announces external adoption, breaking changes are acceptable.
+Prefer a clean change over a compatibility shim. Update affected clients, examples
+and tests together. Document changes to persisted formats, bump affected schema
+versions and reject incompatible inputs clearly. Preserve tagged releases and
+reproducible evidence. Revisit deprecation policy before onboarding external users.

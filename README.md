@@ -9,7 +9,7 @@ Live ingestion, scheduling, retries and publication are planned. No services are
 For a single forecast, install [the core alone](https://github.com/ofuhrer/stradacast/tree/v2.0.0).
 The core owns terrain preparation, state advancement, forecast physics and product definitions.
 
-[System architecture](https://github.com/ofuhrer/stradacast/blob/7b86e5d0fb535a7e008dd82faf460a7b7b5c1014/docs/guide/system.md) · [Operations](docs/operations.md) · [Configurations](configs/README.md) · [Deployments](deployments/README.md)
+[System architecture](https://github.com/ofuhrer/stradacast/blob/main/docs/guide/system.md) · [Operations](docs/operations.md) · [Configurations](configs/README.md) · [Deployments](deployments/README.md)
 
 ## Installation and checks
 
