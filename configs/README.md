@@ -1,10 +1,11 @@
 # Domain and run choices
 
-Keep reusable, public configuration here. The core's TOML describes the network,
-forcing, model and output. Refer to a prepared network by version in each run.
-See the [2.0 examples](https://github.com/ofuhrer/stradacast/tree/v2.0.0/examples)
-for point, regional and national cases. Keep site overrides outside the repository.
+Start with [basel.toml](basel.toml) for a local, open-sky trial. Use
+`--canton` to override its canton or copy the TOML to change sampling,
+exposure or road selection. The [core configuration guide](https://github.com/ofuhrer/stradacast/blob/v2.0.0/docs/guide/usage.md)
+describes the selection rules. Keep one root per network and use a fresh root
+for scientific changes. Paths used by deployed systems stay outside Git.
 
-Workflow configuration will select model cycles, analysis history, input delivery,
-retry rules and retention. Record time in UTC and distinguish weather members from
-physical trajectories. Keep model parameters in the core configuration.
+The workflow controls the weather source, analysis initialization, output paths,
+forecast period and member selection. The probabilistic profile provides the
+complete state counts and temperature summaries needed by the viewer.

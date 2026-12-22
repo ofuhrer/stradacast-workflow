@@ -9,6 +9,10 @@ description = "Orchestration and publication for StradaCast using ICON and KENDA
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "aiohttp>=3.12", "eccodes", "geopandas", "numpy", "xarray",
     # Core 2.0.0 is a source release. Pin the commit behind the release tag.
     "stradacast @ git+https://github.com/ofuhrer/stradacast.git@314bc317934fce3f7cbf15f56af02bb0e8da4dc7",
 ]
+
+[project.scripts]
+stradacast-workflow = "stradacast_workflow.cli:main"

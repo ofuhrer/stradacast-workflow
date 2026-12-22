@@ -1676,11 +1676,23 @@ name = "stradacast-workflow"
 version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
+    { name = "aiohttp" },
+    { name = "eccodes" },
+    { name = "geopandas" },
+    { name = "numpy" },
     { name = "stradacast" },
+    { name = "xarray" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "stradacast", git = "https://github.com/ofuhrer/stradacast.git?rev=314bc317934fce3f7cbf15f56af02bb0e8da4dc7" }]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.12" },
+    { name = "eccodes" },
+    { name = "geopandas" },
+    { name = "numpy" },
+    { name = "stradacast", git = "https://github.com/ofuhrer/stradacast.git?rev=314bc317934fce3f7cbf15f56af02bb0e8da4dc7" },
+    { name = "xarray" },
+]
 
 [[package]]
 name = "toolz"

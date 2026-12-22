@@ -1,0 +1,17 @@
+# Single-canton local trial. Switch exposure to "surface" in a new data root
+# for swisstopo terrain and building/vegetation horizons.
+[geography]
+cantons = ["BS"]
+exposure = "open"
+spacing_m = 100
+
+[execution]
+threads = 4
+memory_mib = 8192
+
+[output]
+profile = "probabilistic"
+products = "summaries"
+interval_minutes = 60
+checkpoint = false
+block_points = 1024

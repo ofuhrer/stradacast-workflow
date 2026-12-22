@@ -1,30 +1,50 @@
-# Production design
+# Storage and recovery
 
-A deployment may serve one canton, a cross-canton road list or the national network.
-Give each independent network and scenario its own history and publication namespace.
-Use the core to prepare static data once for the chosen selection and terrain configuration.
+Use one data root per network and history epoch. This deployment uses the
+[MeteoSwiss KENDA catalogue](https://opendatadocs.meteoswiss.ch/e-forecast-data/e5-numerical-weather-analysis-data)
+and the core's exact-cycle ICON OGD loader.
 
-| Event | Required checks | Durable result |
-| --- | --- | --- |
-| Static inputs change | Source edition, selection, sampling, masks and compatible state | Pinned network version |
-| KENDA-CH1 hour arrives | Previous checkpoint, UTC continuity, all required fields and matching network | New hourly analysis checkpoint |
-| ICON-CH1-EPS or ICON-CH2-EPS cycle arrives | Complete selected members, correct grid, matching analysis time and state | Independent forecast run |
-| Publication is ready | Checksums, quality masks, matching sample order, metadata and asset availability | Atomic catalogue update |
+| Directory | Contents |
+| --- | --- |
+| `static/`, `network/` | swisstopo caches, cell mappings, prepared network and its current pointer |
+| `lineage.json` | UTC origin, pinned network, physics and core version |
+| `raw/kenda/`, `raw/icon/` | Cached public GRIB2 and checksums |
+| `history/<hour>/` | Analysis checkpoint, grid and forcing provenance |
+| `forecasts/<mode>/<cycle>/<model>/<horizon>/` | Original verified result and acquisition receipt |
+| `published/<mode>/` | Atomic catalogue and binary Arrow geometry, frames and histories |
 
-Run the two forecast systems independently. An incomplete cycle stays pending without
-holding up the other model. A missing analysis hour blocks history advancement until
-the gap is filled. Resume from the last verified checkpoint. Replaying a forecast
-must never rewrite the observed input history or initialize later analyses.
+The local server exposes only the viewer build and the selected catalogue and Arrow
+assets. Keep native manifests on the processing machine. They contain local paths.
 
-On retries, distinguish exact duplicates from changes in upstream inputs, configuration
-or initial state. Preserve previous run references. Record cycle, actual arrival, valid
-times, member design, issue time and publication time separately. Store the exact core
-revision and input provenance alongside the run.
+## Input and run identity
 
-## First integration test
+Each analysis hour requires PS, T_2M, TD_2M, U_10M, V_10M, T_G and CLCT at both
+endpoints, plus ASWDIR_S, ASWDIFD_S, ATHD_S, TOT_PREC, RAIN_GSP, SNOW_GSP and
+GRAU_GSP for the hour starting at the left endpoint. The CH1 horizontal constants
+are used only after a grid identity check. Preserve GRIB validity, packing tolerance,
+the shared endpoint, support masks and absolute row order across restarts.
 
-Use [the synthetic continuous example](https://github.com/ofuhrer/stradacast/blob/v2.0.0/docs/guide/history.md)
-before connecting a real feed. Exercise a skipped delivery and a delayed forecast.
-Verify no duplicate publication, no gap in the analysis state and a correct fork for
-both models at the same hour. Use the viewer's synthetic catalogue for reader checks.
-This scenario is the implementation target. Current tests check installed core interfaces.
+Each ICON fork uses the checkpoint valid at the cycle, even after delayed delivery.
+The native manifest records its restart hash. Check the state, network, model, cycle
+and trajectory count before publishing. Forecasts never write analysis state.
+Switching mode keeps the history unchanged. Repeating a completed run verifies and
+reuses the result. A different horizon gets its own native directory. The catalogue
+shows the most recently published horizon for each model and cycle. The analysis
+entry exposes up to 24 contiguous hours. Old assets remain available to open readers.
+
+## Failure handling
+
+- An absent or incomplete hour stops analysis advancement. Retry with the same root
+  when available. If an interval has aged out, restore its cached GRIBs and checksums
+  or initialize a new root. Do not join non-contiguous states.
+- A missing forecast leaves other models eligible. The one-shot command exits
+  unsuccessfully for pending runs. Repeat it or use watch. Replay an older issue
+  explicitly if outside the automatic retry window.
+- A changed network, physics, boundary or corrupted checkpoint requires investigation.
+  Restore a known complete version or replay from a fresh root. Never edit a digest
+  to make an altered file pass validation.
+- The publisher stages output before replacing the catalogue. If publication fails,
+  retain the native result, repair the exporter and repeat. Readers see the previous
+  complete catalogue. Keep old assets until all clients have stopped using them.
+- Static caches and model results can grow considerably. There is no background
+  cleanup. Place the root on a sufficiently large volume and monitor it.
