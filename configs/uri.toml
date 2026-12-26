@@ -1,0 +1,31 @@
+# Single-canton local trial. Switch exposure to "surface" in a new data root
+# for swisstopo terrain and building/vegetation horizons.
+[geography]
+cantons = ["UR"]
+exposure = "open"
+spacing_m = 100
+
+[execution]
+threads = 4
+memory_mib = 8192
+
+[output]
+profile = "probabilistic"
+products = "summaries"
+interval_minutes = 60
+checkpoint = false
+block_points = 512
+diagnostics = true
+statistics = ["mean"]
+quantiles = []
+variables = [
+  "state", "conditions", "process", "surface_temperature", "pavement_temperature",
+  "temperature_l2", "temperature_l3", "temperature_l4", "freezing_temperature",
+  "water", "snow", "ice", "frost", "air_temperature", "dew_point", "rain", "solid",
+  "net_radiation", "sensible_heat", "latent_heat", "net_flux",
+]
+
+[[output.by_variable]]
+variable = "surface_temperature"
+statistics = ["mean"]
+quantiles = [0.1, 0.9]

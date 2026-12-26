@@ -37,7 +37,10 @@ def publish(job, frontend, mode, when, model=None, run=None):
             return
         run = job.checkpoint(when)
     key = run.relative_to(job.root).as_posix()
-    if any(r.get("product") == key and complete(feed, r) for r in previous):
+    if any(
+        r.get("product") == key and r.get("productSchema") == 1 and complete(feed, r)
+        for r in previous
+    ):
         return
     logging.info("Exporting %s %s", name, when.isoformat())
     with TemporaryDirectory(dir=job.root) as folder:
@@ -59,6 +62,8 @@ def publish(job, frontend, mode, when, model=None, run=None):
             cmd.extend(["--boundaries", str(boundary)])
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
         (item,) = entries(stage)
+        if item.get("productSchema") != 1:
+            raise ValueError("Use a viewer checkout with physical product schema 1")
         if (
             item["networkVersion"] != job.network.name
             or item["model"] != name
