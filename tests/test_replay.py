@@ -24,6 +24,12 @@ from stradacast_workflow.scheduling.cycles import update
 )
 class Replay(TestCase):
     def test_analysis_and_both_modes(self):
+        self.replay(False)
+
+    def test_rotating_forecast(self):
+        self.replay(True)
+
+    def replay(self, rotating):
         encode = run_path(
             str(Path(os.environ["STRADACAST_CORE"]) / "examples/synthetic.py")
         )["encode"]
@@ -44,6 +50,32 @@ threads=1
 [output]
 profile="probabilistic"
 """)
+
+            if rotating:
+                from stradacast_workflow.cli import main
+
+                config.write_text(
+                    config.read_text().replace(
+                        "threads=1", 'threads=2\nch2_sampling="rotating-4-v1"'
+                    )
+                    + 'products="summaries"\ncheckpoint=false\ninterval_minutes=60\nstatistics=["mean"]\nquantiles=[]\n'
+                )
+                self.assertEqual(
+                    main(
+                        [
+                            "prepare",
+                            "--root",
+                            folder,
+                            "--config",
+                            str(config),
+                            "--cycle",
+                            t.isoformat(),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertFalse((root / "raw").exists())
+                self.assertFalse((root / "published").exists())
 
             def put(directory, name, data):
                 p = root / "raw" / directory / name
@@ -85,9 +117,15 @@ profile="probabilistic"
                         data,
                     )
             job = Local(root, config, t, 2)
+            self.assertEqual(job.driver.design, "column-3/balanced-2/adaptive-snow-2")
             job.analyze(t - ogd.HOUR)
             first = checksum(job.checkpoint(t - ogd.HOUR) / "state.npy")
-            for mode, counts in [("light", [16, 16, 16]), ("full", [16, 176, 336])]:
+            cases = (
+                [("full", [16, 84, 176])]
+                if rotating
+                else [("light", [16, 16, 16]), ("full", [16, 176, 336])]
+            )
+            for mode, counts in cases:
                 update(
                     Local(root, config, t, 2), viewer, mode, t, ["ch1", "ch2"], 1, False
                 )
@@ -95,8 +133,47 @@ profile="probabilistic"
                 records = entries(feed)
                 self.assertEqual(sorted(r["trajectoryCount"] for r in records), counts)
                 self.assertEqual(len(records[0]["times"]), 2)
+                for record in records:
+                    info = record["provenance"]
+                    if not record["analysis"]:
+                        self.assertEqual(info["packageVersion"], "2.3.0")
+                        self.assertEqual(len(info["buildId"]), 64)
+                    if rotating and record["model"] == "ICON-CH2-EPS":
+                        self.assertEqual(info["sampling"], "rotating-4-v1")
+                        self.assertEqual(info["physicalCount"], 16)
+                        self.assertEqual(info["drawsPerMember"], 4)
+                        self.assertEqual(record["weatherMembers"], 21)
+                        self.assertIn("4 rotating", record["source"])
+                    self.assertEqual(
+                        info.get("drawsPerMember", info["physicalCount"])
+                        * info["weatherCount"],
+                        record["trajectoryCount"],
+                    )
+                    self.assertEqual(
+                        info["engine"],
+                        job.driver.analysis_version
+                        if record["analysis"]
+                        else job.driver.design,
+                    )
                 update(job, viewer, mode, t, ["ch1", "ch2"], 1, False)
                 self.assertEqual(entries(feed), records)
                 self.assertEqual(
                     checksum(job.checkpoint(t - ogd.HOUR) / "state.npy"), first
                 )
+            if rotating:
+                other = root / "full.toml"
+                other.write_text(
+                    config.read_text().replace(
+                        'ch2_sampling="rotating-4-v1"', 'ch2_sampling="full"'
+                    )
+                )
+                with self.assertRaisesRegex(ValueError, "lineage"):
+                    Local(root, other, t, 2)
+                return
+            for changed in ['ensemble="balanced"', "adaptive_snow=false"]:
+                other = root / "changed.toml"
+                other.write_text(
+                    config.read_text().replace("threads=1", "threads=1\n" + changed)
+                )
+                with self.assertRaisesRegex(ValueError, "lineage"):
+                    Local(root, other, t, 2)

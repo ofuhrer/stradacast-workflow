@@ -1649,8 +1649,8 @@ wheels = [
 
 [[package]]
 name = "stradacast"
-version = "2.0.0"
-source = { git = "https://github.com/ofuhrer/stradacast.git?rev=314bc317934fce3f7cbf15f56af02bb0e8da4dc7#314bc317934fce3f7cbf15f56af02bb0e8da4dc7" }
+version = "2.3.0"
+source = { git = "https://github.com/ofuhrer/stradacast.git?rev=c9ad4100c0a0dc40f05c1e936a5221a0bbc3ca10#c9ad4100c0a0dc40f05c1e936a5221a0bbc3ca10" }
 dependencies = [
     { name = "dask", extra = ["array"] },
     { name = "eccodes" },
@@ -1690,7 +1690,7 @@ requires-dist = [
     { name = "eccodes" },
     { name = "geopandas" },
     { name = "numpy" },
-    { name = "stradacast", git = "https://github.com/ofuhrer/stradacast.git?rev=314bc317934fce3f7cbf15f56af02bb0e8da4dc7" },
+    { name = "stradacast", git = "https://github.com/ofuhrer/stradacast.git?rev=c9ad4100c0a0dc40f05c1e936a5221a0bbc3ca10" },
     { name = "xarray" },
 ]
 

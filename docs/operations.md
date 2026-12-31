@@ -48,3 +48,38 @@ entry exposes up to 24 contiguous hours. Old assets remain available to open rea
   complete catalogue. Keep old assets until all clients have stopped using them.
 - Static caches and model results can grow considerably. There is no background
   cleanup. Place the root on a sufficiently large volume and monitor it.
+
+## Upgrading the core
+
+The workflow pins StradaCast 2.3.0. Use a fresh data root when upgrading.
+Rebuild the hourly analysis from the original inputs. Keep earlier histories
+with the code that produced them. The default is Balanced v2 with adaptive
+snow forecasts and a fine snow timestep in the deterministic analysis.
+
+The workflow derives both drivers from the same plan. Changing the network,
+ensemble, forecast clock or build requires a fresh root. The viewer needs
+surface temperature and state for all paths or compatible probability summaries.
+Compact pavement output alone cannot supply these fields.
+
+When updating the pin, change the source commit in pyproject.toml, run
+`uv lock` and `uv sync --locked`, and run the [offline replay](../README.md)
+with the matching core and frontend checkouts. Check that both forecast systems
+publish the expected build and analysis design before using a new root.
+
+## Static preparation and rotating CH2
+
+Use the matching 2.3.0 core and viewer for per-road plans and rotating CH2.
+With a new root, `stradacast-workflow prepare --root ROOT --config CONFIG --cycle CYCLE --history-hours HOURS`
+sets the initial epoch and prepares the static network. It can acquire missing
+geodata. It leaves weather, history and feeds untouched. Use the same root,
+core build and config for subsequent issues. A new plan or sampling design
+requires a fresh root and history.
+
+For `execution.ch2_sampling = "rotating-4-v1"`, select Balanced v2, hourly
+probabilistic summaries and `checkpoint = false` for forecasts. Use
+`--mode full` to include every weather member. KENDA retains 16 histories,
+CH1 retains 176 trajectories and CH2 uses four rotating settings for each
+of 21 members. Request one system per timed invocation using `--models ch2`
+or `--models ch1`. The viewer exporter uses up to eight concurrent writers
+for this profile. Run times include verification and catalogue creation.
+Measure browser readiness separately.

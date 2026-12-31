@@ -7,6 +7,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from stradacast.config import Config
 from stradacast.geography import CANTONS
 from stradacast.ogd import AcquisitionError
 
@@ -34,6 +35,7 @@ def parser():
     cli = argparse.ArgumentParser(prog="stradacast-workflow")
     commands = cli.add_subparsers(dest="command", required=True)
     for name, help_text in (
+        ("prepare", "Prepare the static network and lineage without fetching weather"),
         ("run", "Advance through one issue time and publish matching forecasts"),
         ("watch", "Poll OGD, advance hourly and retry recent releases"),
         ("serve", "Serve the built viewer and published files on loopback"),
@@ -47,13 +49,13 @@ def parser():
             help="Single network and analysis history",
         )
         sub.add_argument("--mode", choices=("light", "full"), default="light")
-        if name != "status":
+        if name not in ("status", "prepare"):
             sub.add_argument(
                 "--frontend", type=Path, default=Path("../stradacast-frontend")
             )
         if name == "serve":
             sub.add_argument("--port", type=int, default=5180)
-        if name not in ("run", "watch"):
+        if name not in ("prepare", "run", "watch"):
             continue
         sub.add_argument(
             "--config",
@@ -73,6 +75,11 @@ def parser():
             default=2,
             help="Initial history length before the first cycle",
         )
+        if name == "prepare":
+            sub.add_argument(
+                "--cycle", type=cycle, required=True, help="First UTC issue time"
+            )
+            continue
         sub.add_argument(
             "--hours",
             type=int,
@@ -115,24 +122,34 @@ def main(argv=None):
                 "frames",
             )
         return 0
-    frontend = args.frontend.resolve()
+    preparing = args.command == "prepare"
+    frontend = None if preparing else args.frontend.resolve()
     if args.command == "serve":
         from .publication.server import serve
 
         serve(frontend / "dist", feed, args.port)
         return 0
-    if not (frontend / "tools/publish.py").is_file():
+    if not preparing and not (frontend / "tools/publish.py").is_file():
         cli.error(
             "Set --frontend to a StradaCast viewer checkout containing tools/publish.py"
         )
     watch = args.command == "watch"
-    if args.history_hours < 1 or args.hours is not None and not 1 <= args.hours <= 120:
+    if (
+        not preparing
+        and args.mode != "full"
+        and Config.load(args.config).execution.model_dump().get("ch2_sampling", "full")
+        != "full"
+    ):
+        cli.error("Rotating CH2 requires --mode full")
+    if args.history_hours < 1 or (
+        not preparing and args.hours is not None and not 1 <= args.hours <= 120
+    ):
         cli.error(
             "Use positive history hours and a forecast cap between 1 and 120 hours"
         )
     if watch and args.interval < 60:
         cli.error("Poll at intervals of at least 60 seconds")
-    if not watch and args.cycle and not due(args.cycle, args.models):
+    if not preparing and not watch and args.cycle and not due(args.cycle, args.models):
         cli.error(
             "No selected model issues at this hour. CH1 runs every 3 hours and CH2 every 6."
         )
@@ -142,6 +159,10 @@ def main(argv=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             cli.error(f"Another writer is using {root}")
+        if preparing:
+            job = Local(root, args.config, args.cycle, args.history_hours, args.canton)
+            logging.info("Prepared %s for analysis from %s", job.network, job.epoch)
+            return 0
         job = None
         while True:
             try:

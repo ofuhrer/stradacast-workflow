@@ -52,6 +52,10 @@ def publish(job, frontend, mode, when, model=None, run=None):
             str(job.network),
             str(stage),
         ]
+        if job.ch2_sampling == "rotating-4-v1":
+            cmd.extend(
+                ["--block", str(job.block), "--workers", str(min(8, job.threads))]
+            )
         if analysis:
             cmd.extend(["--analysis", "--source", "MeteoSwiss KENDA-CH1 open data"])
             for n in range(23, 0, -1):
@@ -71,18 +75,30 @@ def publish(job, frontend, mode, when, model=None, run=None):
             or not complete(stage, item)
         ):
             raise ValueError("Incomplete or mismatched viewer export")
+        provenance = item["provenance"]
+        rotating = model == "ch2" and job.ch2_sampling == "rotating-4-v1"
+        weather = 1 if analysis or mode == "light" else {"ch1": 11, "ch2": 21}[model]
+        if (
+            provenance["weatherCount"] != weather
+            or provenance["physicalCount"] != 16
+            or provenance.get("sampling") != ("rotating-4-v1" if rotating else None)
+            or provenance.get("drawsPerMember", 16) != (4 if rotating else 16)
+            or item["trajectoryCount"] != weather * (4 if rotating else 16)
+        ):
+            raise ValueError("Viewer export disagrees with forecast sampling")
         item.update(
             product=key,
             mode=mode,
-            weatherMembers=item["trajectoryCount"] // 16,
+            weatherMembers=weather,
             published=datetime.now(UTC).isoformat(),
             cantons=list(job.cfg.geography.cantons),
         )
         if not analysis:
             description = "control only" if mode == "light" else "all weather members"
-            item["source"] = (
-                f"{name} {description} × 16 physical draws · " + item["source"]
+            draws = (
+                "4 rotating draws from 16 settings" if rotating else "16 physical draws"
             )
+            item["source"] = f"{name} {description} × {draws} · " + item["source"]
         for path in stage.glob("*.arrow.bin"):
             path.replace(feed / path.name)
         runs = [

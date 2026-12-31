@@ -13,8 +13,8 @@ evaluation only. They are unsuitable for directing maintenance or issuing warnin
 Use sibling checkouts of this repository and the
 [viewer](https://github.com/ofuhrer/stradacast-frontend). Use Git, uv, Python 3.12,
 Rust 1.95, a system linker, Node 26 and npm 11 on macOS or Linux. The lockfile pins
-[core 2.0.0](https://github.com/ofuhrer/stradacast/tree/v2.0.0) by commit.
-The first sync compiles the Rust extension. See the [Apple Silicon build notes](https://github.com/ofuhrer/stradacast/blob/v2.0.0/docs/guide/development.md#apple-silicon-builds)
+[core 2.3.0](https://github.com/ofuhrer/stradacast/tree/v2.3.0) by commit.
+The first sync compiles the Rust extension. See the [Apple Silicon build notes](https://github.com/ofuhrer/stradacast/blob/v2.3.0/docs/guide/development.md#apple-silicon-builds)
 if the system linker fails.
 
 From this repository run the following commands.
@@ -53,13 +53,15 @@ The browser reads the same standalone GeoParquet and catalogue formats without t
 | `light` (default) | deterministic | 1 / 1 control | 16 / 16 |
 | `full` | deterministic | 11 / 21 including control | 176 / 336 |
 
-Both modes retain the same 16 physical draws and use the standard two-dimensional
+By default both modes retain the same 16 physical draws and use the standard two-dimensional
 forcing. Light-mode ice fractions represent variation across physical draws given
 one weather realization. Full mode includes the meteorological spread. The default
 viewer products are summaries. Use a core output profile that retains members when
 individual trajectories are required for research.
 
-The same root can serve both modes. Replace `--mode light` with `--mode full` in run,
+For [rotating CH2](docs/operations.md#static-preparation-and-rotating-ch2), use full mode with a fresh root. This optional profile computes 84 CH2 paths for summaries while retaining all weather members.
+
+With default sampling, the same root can serve both modes. Replace `--mode light` with `--mode full` in run,
 status and serve. Analysis checkpoints and raw control data are shared. Forecast
 results and catalogues remain separate. Use a different server port to view both
 simultaneously. `--hours` caps each forecast independently. **Omitting this option
@@ -105,3 +107,5 @@ STRADACAST_CORE=../stradacast STRADACAST_FRONTEND=../stradacast-frontend \
 The second command also generates small synthetic GRIB files from the public core
 tutorial. It exercises checkpoint restart, unsupported rows, both model products in
 both modes, the actual viewer exporter and repeat runs without live data.
+
+Start with a fresh data root when [moving to Balanced v2](docs/operations.md#upgrading-the-core).

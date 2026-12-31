@@ -47,7 +47,7 @@ class Local:
         job = Forecast.from_config(config, **self.options)
         self.cfg = job.config
         if (
-            self.cfg.execution.ensemble != "balanced"
+            self.cfg.execution.ensemble not in ("balanced", "balanced-v2")
             or self.cfg.physics.mode != "standard"
             or self.cfg.execution.initialization != "cold"
             or self.cfg.execution.epoch is not None
@@ -63,6 +63,17 @@ class Local:
             include={"physics": True, "geography": True},
             exclude={"geography": {"network"}},
         )
+        plan["execution"] = self.cfg.execution.model_dump(
+            include={"ensemble", "adaptive_snow", "ch2_sampling"}
+        )
+        # A CH1-only cycle need not be a valid CH2 issue time.
+        self.ch2_sampling = job.plan("ch2", first.replace(hour=0)).get("sampling")
+        preview = job.plan("ch1", first)
+        plan["build_id"] = preview["build_id"]
+        if not preview["output"]["viewer_compatible"]:
+            raise ValueError(
+                "Select road members or probabilistic summaries for the viewer"
+            )
         if lineage.exists():
             record = json.loads(lineage.read_text())
             self.epoch = datetime.fromisoformat(record["epoch"])
@@ -88,6 +99,7 @@ class Local:
                 ),
             )
 
+        self.driver = job.driver(self.epoch)
         self.points = gp.read_parquet(self.network / "samples.parquet")
         log.info(
             "Network %s: %d of %d supported",
@@ -163,7 +175,7 @@ class Local:
             tmp = Path(folder)
             state = advance(
                 tmp / "state",
-                self.epoch,
+                self.driver,
                 end,
                 self.points,
                 cells,
@@ -215,6 +227,9 @@ class Local:
             output=dict(path=target),
         )
         req = api.config.plan(model, cycle)
+        expected = api.plan(model, cycle)
+        if model == "ch2" and expected.get("sampling") != self.ch2_sampling:
+            raise ValueError("Sampling changed during this analysis lineage")
         receipt = target / "inputs.json"
         identity = dict(
             network=self.network.name,
@@ -236,8 +251,12 @@ class Local:
             result = api.run(model, cycle)
         meta = result.verify()
         if (
-            meta["network_version"] != self.network.name
-            or meta["road_trajectories"] != 16 * len(req.members)
+            meta["restart_contract"]["engine"] != self.driver.design
+            or meta["network_version"] != self.network.name
+            or meta["road_trajectories"] != expected["road_trajectories"]
+            or meta["expected_members"] != expected["weather_members"]
+            or meta["provenance"]["build_id"] != expected["build_id"]
+            or meta["provenance"].get("sampling") != expected.get("sampling")
             or meta["initialization"]["restart_sha256"] != checksum(state / "state.npy")
             or meta["initialization"]["method"] != "analysis"
             or meta["model"] != model
